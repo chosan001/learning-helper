@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习地图</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: calm, focused study companion — nothing competes with the thinking.
+   IDEA: a study notebook's mind-map on dot-grid paper; each card is one page of Q&A.
+   PICTURE: the map itself, full height; the open card unfolds into a side panel.
+   COLOUR+TYPE: paper white / ink, one cobalt accent for "you are here"; status colours only on dots and rims. System CJK sans.
+   LAYOUT: header strip, map left (scrolls both ways), panel right 440px; below 900px the panel becomes a full-screen sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#121317);--paper:light-dark(#ffffff,#1b1d23);--ink:light-dark(#17191e,#e9eaee);--soft:light-dark(#5d6270,#a3a8b5);--line:light-dark(#dcdde2,#2e313a);--dot:light-dark(#d6d7dc,#2a2d35);--acc:light-dark(#2f5bea,#7d9bff);--accbg:light-dark(#eaf0ff,#1f2a4d);--ok:#1a9e5c;--ok2:#7cc8a0;--warn:#e0a100;--bad:#d64545;--mute:light-dark(#a9adb8,#5b606c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+.top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);white-space:nowrap}
+.bar{width:110px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .4s}
+.legend{display:flex;gap:10px;font-size:12px;color:var(--soft);margin-left:auto}
+.legend span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--mute)}
+.s-mastered .dot,.dot.s-mastered{background:var(--ok)}.s-learning .dot,.dot.s-learning{background:var(--warn)}.s-gap .dot,.dot.s-gap{background:var(--bad)}.s-skipped .dot,.dot.s-skipped{background:var(--ok2)}
+.ghost{border:1px solid var(--line);background:transparent;border-radius:8px;padding:6px 10px;font-size:13px;min-height:34px}
+@media(max-width:900px){.legend{display:none}.prog .bar{width:60px}}
+@media(max-width:520px){.prog span{display:none}#copyBtn{display:none}}
+</style>
+<header class="top">
+  <h1 id="tTitle">学习地图</h1>
+  <div class="prog"><div class="bar"><i id="pBar"></i></div><span id="pTxt"></span></div>
+  <div class="legend">
+    <span><i class="dot s-mastered"></i>已掌握</span><span><i class="dot s-learning"></i>学习中</span><span><i class="dot"></i>未学</span><span><i class="dot s-gap"></i>前置缺口</span><span><i class="dot s-skipped"></i>已会·跳过</span>
+  </div>
+  <button class="ghost" id="copyBtn" title="复制进度，贴回对话给 Claude">复制进度</button>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100% - 56px)}
+#map{position:relative;overflow:auto;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+#sizer{position:relative}
+#canvas{position:absolute;left:0;top:0;transform-origin:0 0}
+#links{position:absolute;inset:0;overflow:visible;pointer-events:none}
+#links path{fill:none;stroke:var(--line);stroke-width:1.6}
+#links path.pre{stroke-dasharray:4 4;stroke:var(--mute)}
+.card{position:absolute;width:232px;height:96px;text-align:left;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:10px;padding:9px 12px 8px;display:flex;flex-direction:column;gap:2px;box-shadow:0 1px 2px rgb(0 0 0/.05);transition:box-shadow .15s,transform .15s}
+.card:hover{box-shadow:0 4px 14px rgb(0 0 0/.1);transform:translateY(-1px)}
+.card.s-mastered{border-left-color:var(--ok)}.card.s-learning{border-left-color:var(--warn)}.card.s-gap{border-left-color:var(--bad)}.card.s-skipped{border-left-color:var(--ok2)}
+.card.on{outline:2px solid var(--acc);outline-offset:2px}
+.card.root{background:var(--accbg)}
+.card b{font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:22px}
+.card .hk{font-size:12.5px;color:var(--soft);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--soft)}
+.card .ord{position:absolute;top:8px;right:9px;font-size:11px;color:var(--soft);border:1px solid var(--line);border-radius:9px;min-width:18px;height:18px;line-height:16px;text-align:center;padding:0 4px}
+.zoom{position:fixed;left:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+.zoom button{min-width:36px;padding:0 8px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:18px}
+.empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--soft)}
+.empty div{max-width:380px}.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+</style>
+<main class="wrap">
+<section id="map" aria-label="知识地图">
+  <div id="sizer"><div id="canvas"><svg id="links"></svg><div id="cards"></div></div></div>
+  <div class="empty" id="mapEmpty"><div><b>正在载入知识地图…</b></div></div>
+  <div class="zoom"><button id="zOut" aria-label="缩小">−</button><button id="zIn" aria-label="放大">+</button><button id="zFit" aria-label="适应窗口" style="font-size:13px">适应</button></div>
+</section>
+
+<style>
+#panel{background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column;height:100%}
+.ph{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.crumbs{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph h2{margin:2px 0 8px;font-size:20px;line-height:1.25}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row select{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:4px 8px;min-height:34px;font-size:13px}
+#back{display:none}
+.pts{margin:8px 0 0;padding:8px 12px 8px 26px;background:var(--bg);border-radius:8px;font-size:13.5px}
+.pts:empty{display:none}
+#thread{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:92%;padding:10px 13px;border-radius:12px;line-height:1.65;overflow-wrap:anywhere}
+.msg.tutor{background:var(--bg);border-top-left-radius:4px;align-self:flex-start}
+.msg.me{background:var(--accbg);border-top-right-radius:4px;align-self:flex-end;white-space:pre-wrap}
+.msg.pending::after{content:"思考中…";color:var(--soft)}
+.msg.pending:not(:empty)::after{content:" ▍";color:var(--acc)}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}.msg ul{margin:4px 0;padding-left:20px}
+.msg code{background:var(--line);padding:1px 4px;border-radius:4px;font-size:.92em}
+.note{font-size:12.5px;color:var(--soft);text-align:center}
+.acts{display:flex;gap:6px;padding:8px 18px 0;overflow-x:auto}
+.acts button{flex:none;border:1px solid var(--line);background:transparent;border-radius:16px;padding:5px 12px;font-size:13px;min-height:32px}
+.acts button:hover{border-color:var(--acc);color:var(--acc)}
+.comp{display:flex;gap:8px;padding:10px 18px 14px;align-items:flex-end}
+.comp textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.45;max-height:140px;min-height:44px}
+.comp button{height:44px;border:0;border-radius:10px;background:var(--acc);color:#fff;padding:0 16px;font-weight:600}
+.comp button:disabled{opacity:.45;cursor:default}
+.ov{padding:22px 20px;overflow:auto}
+.ov h2{margin:0 0 4px;font-size:22px}.ov .sub{color:var(--soft);font-size:13.5px;margin-bottom:14px}
+.ov p{margin:0 0 14px}
+.lv{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px 12px;font-size:13.5px;margin:6px 0 18px}
+.lv .m{display:flex;gap:3px;align-items:center}.lv .m i{flex:1;height:7px;border-radius:2px;background:var(--line)}.lv .m i.f{background:var(--acc)}
+.cta{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:10px 16px;font-weight:600;min-height:44px}
+#selBtn{position:fixed;z-index:9;display:none;border:0;background:var(--ink);color:var(--paper);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.2)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+#toast.show{opacity:1}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#panel{position:fixed;inset:56px 0 0 0;z-index:5;display:none}body.open #panel{display:flex}#back{display:inline-block}}
+</style>
+<aside id="panel" aria-label="节点详情"></aside>
+</main>
+<button id="selBtn"></button>
+<div id="toast" role="status"></div>
+
+<!-- Fallback data, used ONLY when the page has no database (e.g. opened as a plain file). Claude fills this in that case; leave {} when publishing with db. -->
+<script type="application/json" id="seed">{}</script>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={mastered:'已掌握',learning:'学习中',todo:'未学',gap:'前置缺口',skipped:'已会·跳过'};
+const CW=232,CH=96,GX=70,GY=18,PAD=28;
+let meta=null,nodes=[],threads={},cur=null,db=null,sample=null,canWrite=true,busy=false,ctl=null,zoom=1,loaded=false;
+const panel=$('#panel');
+
+const toast=(t)=>{const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('show'),2600)};
+const byId=id=>nodes.find(n=>n.id===id);
+const kids=id=>nodes.filter(n=>n.parent===id).sort((a,b)=>(a.order??1e9)-(b.order??1e9));
+const pathOf=n=>{const p=[];let x=n,g=0;while(x&&g++<30){p.unshift(x);x=byId(x.parent)}return p};
+const isRoot=n=>!n.parent||!byId(n.parent);
+const done=n=>n.status==='mastered'||n.status==='skipped';
+const uid=()=>'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function md(s){
+  const lines=esc(s).split('\n');let out='',list=false;
+  for(const l of lines){
+    const li=l.match(/^\s*[-*•]\s+(.*)/);
+    if(li){if(!list){out+='<ul>';list=true}out+='<li>'+inl(li[1])+'</li>';continue}
+    if(list){out+='</ul>';list=false}
+    if(l.trim())out+='<p>'+inl(l)+'</p>';
+  }
+  return out+(list?'</ul>':'');
+}
+const inl=s=>s.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const math=el=>{try{window.renderMathInElement&&renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}};
+const clean=t=>t.replace(/\[\[[A-Z]+\]\][^\n]*/g,'').replace(/\[\[[^\]\n]*$/,'').trim();
+
+/* ---------- map ---------- */
+function layout(){
+  const pos={};let leaf=0;
+  const walk=(n,d,seen)=>{
+    if(seen.has(n.id))return;seen.add(n.id);
+    const ch=kids(n.id);
+    if(!ch.length){pos[n.id]={x:d,y:leaf++};return}
+    ch.forEach(c=>walk(c,d+1,seen));
+    const ys=ch.map(c=>pos[c.id]?.y).filter(v=>v!=null);
+    pos[n.id]={x:d,y:ys.length?(Math.min(...ys)+Math.max(...ys))/2:leaf++};
+  };
+  const seen=new Set();nodes.filter(isRoot).forEach(r=>walk(r,0,seen));
+  return pos;
+}
+function renderMap(){
+  const empty=$('#mapEmpty');
+  if(!nodes.length){$('#cards').innerHTML='';$('#links').innerHTML='';empty.style.display='grid';return}
+  empty.style.display='none';
+  const pos=layout(),P=id=>({x:PAD+pos[id].x*(CW+GX),y:PAD+pos[id].y*(CH+GY)});
+  let W=0,H=0;
+  $('#cards').innerHTML=nodes.filter(n=>pos[n.id]).map(n=>{
+    const p=P(n.id);W=Math.max(W,p.x+CW+PAD);H=Math.max(H,p.y+CH+PAD);
+    const cnt=(threads[n.id]?.messages||[]).filter(m=>m.role==='me').length;
+    return `<button class="card s-${esc(n.status||'todo')}${cur&&cur.id===n.id?' on':''}${isRoot(n)?' root':''}" data-id="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px">
+      ${n.order!=null&&!isRoot(n)?`<span class="ord">${esc(n.order)}</span>`:''}
+      <b>${esc(n.title)}</b><span class="hk">${esc(n.hook||'')}</span>
+      <span class="meta"><i class="dot s-${esc(n.status||'todo')}"></i>${ST[n.status]||'未学'}${cnt?` · ${cnt} 轮问答`:''}</span></button>`}).join('');
+  let paths='';
+  for(const n of nodes){
+    if(!pos[n.id])continue;const b=P(n.id);
+    if(n.parent&&pos[n.parent]){const a=P(n.parent),x1=a.x+CW,y1=a.y+CH/2,x2=b.x,y2=b.y+CH/2,m=(x1+x2)/2;paths+=`<path d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}"/>`}
+    for(const q of n.prereqs||[]){const r=byId(q)||nodes.find(z=>z.title===q);if(r&&pos[r.id]&&r.id!==n.parent){const a=P(r.id),ax=a.x+CW,ay=a.y+CH/2,bx=b.x+CW,by=b.y+CH/2,o=Math.max(36,Math.abs(by-ay)/4);paths+=`<path class="pre" d="M${ax} ${ay}C${ax+o} ${ay} ${bx+o} ${by} ${bx} ${by}"/>`;W=Math.max(W,Math.max(ax,bx)+o+PAD)}}
+  }
+  $('#links').innerHTML=paths;
+  $('#canvas').style.width=W+'px';$('#canvas').style.height=H+'px';
+  renderMap.W=W;renderMap.H=H;
+  if(!renderMap.fitted){renderMap.fitted=1;const m=$('#map');zoom=Math.max(.55,Math.min(1,(m.clientWidth-20)/W,(m.clientHeight-20)/H))}
+  applyZoom();
+  const leaves=nodes.filter(n=>!isRoot(n));const k=leaves.filter(done).length;
+  $('#pBar').style.width=(leaves.length?k/leaves.length*100:0)+'%';$('#pTxt').textContent=`已掌握 ${k} / ${leaves.length}`;
+}
+function applyZoom(){const c=$('#canvas');c.style.transform=`scale(${zoom})`;$('#sizer').style.width=(renderMap.W||0)*zoom+'px';$('#sizer').style.height=(renderMap.H||0)*zoom+'px'}
+$('#zIn').onclick=()=>{zoom=Math.min(1.6,zoom+.15);applyZoom()};
+$('#zOut').onclick=()=>{zoom=Math.max(.4,zoom-.15);applyZoom()};
+$('#zFit').onclick=()=>{const m=$('#map');zoom=Math.max(.4,Math.min(1.2,(m.clientWidth-20)/(renderMap.W||1),(m.clientHeight-20)/(renderMap.H||1)));applyZoom()};
+$('#cards').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openNode(c.dataset.id)});
+
+/* ---------- panel ---------- */
+function nextNode(){return nodes.filter(n=>!isRoot(n)&&!done(n)).sort((a,b)=>(a.status==='gap'?-1:0)-(b.status==='gap'?-1:0)||(a.order??1e9)-(b.order??1e9))[0]}
+function renderOverview(){
+  document.body.classList.remove('open');
+  if(!meta){panel.innerHTML=`<div class="ov"><h2>学习地图</h2><p class="sub">${loaded?'这张地图还没有内容。回到和 Claude 的对话，完成诊断后它会把知识树写进来。':'载入中…'}</p></div>`;return}
+  const lv=Object.entries(meta.learner?.levels||{});const nx=nextNode();
+  panel.innerHTML=`<div class="ov"><h2>${esc(meta.topic)}</h2>
+    <div class="sub">${esc([meta.goal,meta.depth].filter(Boolean).join(' · '))}</div>
+    ${meta.learner?.summary?`<p>${esc(meta.learner.summary)}</p>`:''}
+    ${lv.length?`<div class="sub" style="margin:0">诊断出的基础（0 没听过 → 3 能讲清并迁移）</div><div class="lv">${lv.map(([k,v])=>`<span>${esc(k)}</span><span class="m">${[1,2,3].map(i=>`<i class="${i<=Number(v)?'f':''}"></i>`).join('')}</span>`).join('')}</div>`:''}
+    ${nx?`<button class="cta" id="goNext">从「${esc(nx.title)}」开始</button>`:'<p>所有节点都已掌握。</p>'}
+    <p class="sub" style="margin-top:16px">点地图上任一卡片查看里面的问答；在导师的话里选中一段文字，可以从它“追问”出新的子卡片。</p></div>`;
+  $('#goNext')&&($('#goNext').onclick=()=>openNode(nx.id));
+}
+function renderHead(){
+  if(!cur||!$('.ph'))return;
+  const n=cur,crumbs=pathOf(n).slice(0,-1).map(x=>x.title).join(' › ');
+  $('.ph').innerHTML=`<div class="row"><button class="ghost" id="back">← 地图</button><div class="crumbs">${esc(crumbs||meta?.topic||'')}</div></div>
+    <h2>${esc(n.title)}</h2>
+    <div class="row"><i class="dot s-${esc(n.status||'todo')}"></i>
+      <select id="stSel" aria-label="节点状态" ${canWrite?'':'disabled'}>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${(n.status||'todo')===k?' selected':''}>${v}</option>`).join('')}</select>
+      <button class="ghost" id="closeBtn">总览</button></div>
+    <ul class="pts">${(n.points||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;
+  math($('.pts'));
+  $('#back').onclick=$('#closeBtn').onclick=()=>{cur=null;renderMap();renderOverview()};
+  $('#stSel').onchange=e=>{n.status=e.target.value;saveTree();renderMap();renderHead()};
+}
+function msgs(id){const t=threads[id]||(threads[id]={messages:[]});return t.messages}
+function renderThread(){
+  const box=$('#thread'),m=msgs(cur.id);
+  const shown=m.length?m:(cur.hook?[{role:'tutor',text:cur.hook}]:[]);
+  box.innerHTML=shown.map((x,i)=>`<div class="msg ${x.role==='me'?'me':'tutor'}${x.pending?' pending':''}" data-i="${i}">${x.role==='me'?esc(x.text):md(x.text)}</div>`).join('')
+    +(sample?'':`<div class="note">${sample===null&&loaded?'这个页面里不能直接问 Claude——回到对话里回答，Claude 会同步进度。':''}</div>`);
+  box.querySelectorAll('.msg.tutor').forEach(math);box.scrollTop=box.scrollHeight;
+}
+function openNode(id){
+  const n=byId(id);if(!n)return;cur=n;document.body.classList.add('open');
+  panel.innerHTML=`<div class="ph"></div><div id="thread" aria-live="polite"></div>
+    <div class="acts" ${sample?'':'hidden'}><button data-m="hint">给我提示</button><button data-m="explain">直接讲</button><button data-m="check">我懂了，考我</button><button data-m="expand">拆成子卡片</button></div>
+    <form class="comp" ${sample?'':'hidden'}><textarea id="inp" rows="1" placeholder="写下你的想法…（Enter 发送，Shift+Enter 换行）"></textarea><button id="send">发送</button></form>`;
+  renderHead();renderThread();renderMap();
+  const card=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);card&&card.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+  if(db&&!threads[id]?.loaded)db.doc('threads/'+id).get().then(s=>{if(s.exists){threads[id]={...s.data(),messages:[...(s.data().messages||[])],loaded:true};if(cur&&cur.id===id&&!busy)renderThread();renderMap()}else (threads[id]||(threads[id]={messages:[]})).loaded=true}).catch(()=>{});
+  const inp=$('#inp');
+  if(inp){
+    inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(140,inp.scrollHeight)+'px'});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();send()}});
+    $('.comp').onsubmit=e=>{e.preventDefault();send()};
+    $('.acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.m==='expand'?expand():ask(b.dataset.m)};
+  }
+}
+function send(){const inp=$('#inp');const t=inp.value.trim();if(!t||busy)return;inp.value='';inp.style.height='auto';ask('msg',t)}
+
+/* ---------- tutor ---------- */
+const RULES=`你是一位苏格拉底式导师，正在一个“学习地图”页面里一对一辅导学生。规则：
+1. 只围绕【当前节点】教学，每条回复只推进一个想法，通常 60–220 字（“直接讲”模式可到 400 字）。
+2. 回复以且只以一个问题结尾，然后停下等学生回答。
+3. 学生答对且理由对：具体指出对在哪里，再推进一步或加难度。答对但理由模糊：追问为什么，或改变条件再问。答错：不要直接给答案，给一个让矛盾自己显现的反例或追问。
+4. 提示阶梯：学生卡住时先给方向，再给关键一步；同一问题两轮仍无进展就直接讲清楚，再请学生用自己的话复述。
+5. 按学习者画像调整：基础弱就先具体例子、后形式化，多用类比；基础好就跳过铺垫，追问“为什么”和边界情况。
+6. 数学用 LaTeX：行内 $...$，独立公式 $$...$$。可用 **加粗**、\`代码\`、以“- ”开头的列表。不要用标题。
+7. 用学生使用的语言回复（中文为主，术语可附英文）。
+8. 只有当学生已经能用自己的话解释核心想法、并答对了一道换了情境的检验题时，在回复最后另起两行写：
+[[POINTS]] 要点1 | 要点2 | 要点3
+[[MASTERED]]
+（此时不必再以问题结尾，改为一句话指出下一张卡片可以学什么。）其余情况绝不输出这两行。`;
+const MODE={msg:'学生发来一条消息（可能是回答，也可能是提问）。是回答就按规则 3 回应；是提问就先用一个引导问题帮他自己想到，若只是事实性小问题可直接答再接一个问题。',
+  hint:'学生请求提示。按提示阶梯给下一级提示（已经提示过两次才可直接给答案），然后问一个更小的问题。',
+  explain:'学生请求直接讲。清楚讲解本节点的核心想法：直觉 → 定义或公式 → 一个具体例子，然后请学生用自己的话复述，或回答一个小问题。',
+  check:'学生认为自己懂了。出一道换了情境的检验题（不给答案），只问这一题。若学生在上一条已经答对检验题，则按规则 8 收尾。'};
+function ctx(n){
+  return JSON.stringify({主题:meta?.topic,学习目的:meta?.goal,目标深度:meta?.depth,学习者画像:meta?.learner?.summary,前置水平_0到3:meta?.learner?.levels,
+    当前节点:n.title,路径:pathOf(n).map(x=>x.title).join(' > '),本节点已有要点:n.points||[],子节点:kids(n.id).map(c=>c.title),
+    已掌握节点:nodes.filter(done).map(x=>x.title)},null,1);
+}
+function prompt(mode,n){
+  const hist=msgs(n.id).filter(m=>!m.pending).slice(-18).map(m=>(m.role==='me'?'学生：':'导师：')+m.text).join('\n\n');
+  return `${RULES}\n\n【上下文】\n${ctx(n)}\n\n【本节点对话记录】\n${hist||'（尚无）'}\n\n【本轮】${MODE[mode]}\n\n现在以导师身份直接回复（不要复述规则）：`;
+}
+function sampleErr(e){
+  if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){sample=null;toast('这个页面暂时不能问 Claude，回到对话里继续');if(cur)openNode(cur.id);return}
+  if(e.code==='rate_limited')toast(e.reason==='usage_limit'?'已达到用量上限，稍后再试':'请求太频繁，稍等一下再试');
+  else if(e.code==='session_expired')toast('登录已过期，请重新登录');
+  else if(e.code!=='cancelled')toast('Claude 暂时没有回应，可以再发一次');
+}
+async function ask(mode,text){
+  if(busy||!sample||!cur)return;const n=cur,m=msgs(n.id);busy=true;$('#send')&&($('#send').disabled=true);
+  if(!m.length&&n.hook)m.push({role:'tutor',text:n.hook,t:Date.now()});
+  if(text)m.push({role:'me',text,t:Date.now()});
+  else m.push({role:'me',text:{hint:'（给我一点提示）',explain:'（直接讲给我听）',check:'（我懂了，考我一题）'}[mode]||'',t:Date.now()});
+  if(n.status==='todo'||n.status==='gap'){n.status='learning';saveTree();renderMap();renderHead()}
+  const b={role:'tutor',text:'',pending:true};m.push(b);renderThread();
+  const el=()=>$('#thread')?.lastElementChild?.classList.contains('msg')?$('#thread').lastElementChild:null;
+  ctl=new AbortController();
+  try{
+    const r=await sample(prompt(mode,n),{cache:false,signal:ctl.signal,onText:({text})=>{b.text=clean(text);if(cur&&cur.id===n.id){const e=el();if(e){e.innerHTML=md(b.text);$('#thread').scrollTop=1e9}}}});
+    b.text=clean(r.text);const live=byId(n.id)||n;
+    const pts=r.text.match(/\[\[POINTS\]\]([^\n]*)/);
+    if(pts)live.points=pts[1].split('|').map(s=>s.trim()).filter(Boolean).slice(0,5);
+    if(/\[\[MASTERED\]\]/.test(r.text)){live.status='mastered';toast('「'+live.title+'」已掌握 ✓');}
+    if(pts||/\[\[MASTERED\]\]/.test(r.text))saveTree();
+  }catch(e){if(e.text)b.text=clean(e.text)+'\n\n（回答中断）';else m.pop();sampleErr(e)}
+  delete b.pending;b.t=Date.now();busy=false;
+  if(m.length>80)m.splice(1,m.length-80);
+  saveThread(n.id);
+  if(cur&&cur.id===n.id){renderHead();renderThread();$('#send')&&($('#send').disabled=false)}
+  renderMap();
+}
+async function expand(){
+  if(busy||!sample||!cur)return;const n=cur;busy=true;toast('正在拆分子卡片…');
+  try{
+    const arr=await sample.json(`${RULES.split('\n')[0]}\n为下面这位学习者，把节点「${n.title}」拆成 2–4 个更小的子知识点，按学习顺序排列。\n上下文：${ctx(n)}\n只回复 JSON 数组，例如 [{"title":"不超过12字的标题","hook":"一个苏格拉底式开场问题，让学习者凭已有知识尝试回答"}]。不要与已有子节点重复。`,{modelTier:'quick'});
+    const list=(Array.isArray(arr)?arr:[]).filter(x=>x&&x.title).slice(0,4);
+    if(!list.length)throw{code:'invalid_json'};
+    list.forEach(x=>nodes.push({id:uid(),parent:n.id,title:String(x.title).slice(0,40),hook:String(x.hook||''),status:'todo',order:null}));
+    saveTree();renderMap();toast(`已添加 ${list.length} 张子卡片`);
+  }catch(e){sampleErr(e)}
+  busy=false;
+}
+async function branch(sel,src){
+  if(!cur)return;const n=cur;let title=sel.slice(0,24),hook=`「${sel}」是什么意思？先凭你现有的理解猜一猜，它和「${n.title}」有什么关系？`;
+  if(sample){try{const o=await sample.json(`学习者在学习「${n.title}」时，对导师这段话里的「${sel}」产生了疑问：\n"""${src.slice(0,800)}"""\n学习者画像：${meta?.learner?.summary||'未知'}\n为它生成一个子知识点。只回复 JSON：{"title":"不超过12字的标题","hook":"一个苏格拉底式开场问题，从学习者已知出发"}`,{modelTier:'quick'});if(o&&o.title){title=String(o.title).slice(0,40);hook=String(o.hook||hook)}}catch(e){if(['not_granted','sampling_disabled'].includes(e.code))sampleErr(e)}}
+  const c={id:uid(),parent:n.id,title,hook,status:'todo',order:null};nodes.push(c);saveTree();openNode(c.id);
+}
+const selBtn=$('#selBtn');let selInfo=null;
+document.addEventListener('selectionchange',()=>{
+  const s=getSelection(),t=s&&s.toString().trim();
+  const host=s&&s.anchorNode&&s.anchorNode.parentElement&&s.anchorNode.parentElement.closest('.msg.tutor');
+  if(!t||t.length<2||t.length>60||!host||!cur){selBtn.style.display='none';selInfo=null;return}
+  const r=s.getRangeAt(0).getBoundingClientRect();selInfo={t,src:host.textContent};
+  selBtn.textContent=`追问「${t.length>14?t.slice(0,14)+'…':t}」`;selBtn.style.display='block';
+  selBtn.style.left=Math.max(8,Math.min(innerWidth-selBtn.offsetWidth-8,r.left+r.width/2-selBtn.offsetWidth/2))+'px';selBtn.style.top=Math.max(64,r.top-42)+'px';
+});
+selBtn.addEventListener('mousedown',e=>e.preventDefault());
+selBtn.onclick=()=>{if(!selInfo)return;const i=selInfo;selBtn.style.display='none';getSelection().removeAllRanges();branch(i.t,i.src)};
+
+/* ---------- storage ---------- */
+const queue={};
+function put(path,data){
+  if(!db||!canWrite)return;
+  queue[path]=(queue[path]||Promise.resolve()).then(()=>db.doc(path).set(data)).catch(e=>{
+    if(e.code==='invalid_argument'){canWrite=false;toast('你只有查看权限，进度不会保存')}
+    else if(e.code==='quota_exceeded')toast('存储已满，进度未保存');
+    else if(e.code!=='revoked')toast('保存失败，稍后会在下次操作时重试');
+  });
+}
+const strip=n=>{const o={};for(const k of ['id','parent','title','status','order','hook','points','prereqs'])if(n[k]!=null)o[k]=n[k];return o};
+function saveTree(){put('lm/tree',{nodes:nodes.map(strip),updatedAt:new Date().toISOString()})}
+function saveThread(id){put('threads/'+id,{messages:msgs(id).filter(m=>!m.pending).map(m=>({role:m.role,text:m.text,t:m.t||0})),updatedAt:new Date().toISOString()})}
+
+$('#copyBtn').onclick=async()=>{
+  const lines=[`学习进度：${meta?.topic||''}`,...nodes.filter(n=>!isRoot(n)).map(n=>`- [${ST[n.status]||'未学'}] ${pathOf(n).slice(1).map(x=>x.title).join(' › ')}`)];
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('已复制，贴回对话即可')}catch(e){toast('复制失败')}
+};
+
+function useData(m,t){
+  meta=m||null;nodes=(t&&Array.isArray(t.nodes)?t.nodes:[]).map(n=>({...n}));
+  if(meta?.topic){$('#tTitle').textContent=meta.topic;document.title=meta.topic+' · 学习地图'}
+  if(cur){const c=byId(cur.id);if(c){cur=c;if(!busy)renderHead()}else{cur=null}}
+  renderMap();if(!cur)renderOverview();
+  if(!nodes.length){$('#mapEmpty').innerHTML=`<div><b>${loaded?'知识地图还没生成':'正在载入知识地图…'}</b>${loaded?'回到和 Claude 的对话，完成知识储备诊断后，它会把地图写进这个页面。':''}</div>`}
+}
+
+renderOverview();
+addEventListener('load',()=>document.querySelectorAll('.msg.tutor,.pts').forEach(math));
+(async()=>{
+  const C=window.claude&&typeof window.claude.use==='function'?window.claude:null;
+  if(C)C.use('sample').then(s=>{sample=s;if(cur)openNode(cur.id)}).catch(()=>{sample=null});
+  db=C?await C.use('db').catch(()=>null):null;
+  if(!db){
+    loaded=true;let seed={};try{seed=JSON.parse($('#seed').textContent)||{}}catch(e){}
+    threads=seed.threads||{};useData(seed.meta,seed.tree);
+    if(seed.meta)toast('离线模式：进度不会自动保存，可用“复制进度”贴回对话');return;
+  }
+  try{const u=await C.use('user');const w=u&&u.can?await u.can('data.write'):null;if(w===false)canWrite=false}catch(e){}
+  let m=null,t=null,gotM=false,gotT=false;
+  const timer=setTimeout(()=>{if(!gotM||!gotT){loaded=true;useData(m,t);toast('数据暂时连不上，显示的可能不是最新进度')}},10000);
+  const ready=()=>{if(gotM&&gotT){clearTimeout(timer);loaded=true}useData(m,t)};
+  db.doc('lm/meta').onSnapshot(s=>{m=s.exists?s.data():null;if(!s.metadata.fromCache)gotM=true;ready()},()=>{gotM=true;ready()});
+  db.doc('lm/tree').onSnapshot(s=>{if(busy&&s.metadata.hasPendingWrites)return;t=s.exists?s.data():null;if(!s.metadata.fromCache)gotT=true;ready()},()=>{gotT=true;ready()});
+})();
+}
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+</body>
+</html>
