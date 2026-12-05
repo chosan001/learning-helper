@@ -47,7 +47,11 @@ button{cursor:pointer}
 </header>
 
 <style>
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100% - 56px)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw,440px);grid-template-rows:minmax(0,1fr);height:calc(100% - 56px)}
+#split{cursor:col-resize;background:var(--paper);border-left:1px solid var(--line);position:relative;touch-action:none}
+#split::after{content:"";position:absolute;left:2px;top:50%;width:3px;height:40px;margin-top:-20px;border-radius:2px;background:var(--line)}
+#split:hover::after,#split.drag::after,#split:focus-visible::after{background:var(--acc)}
+body.resizing{cursor:col-resize;user-select:none}
 #map{position:relative;overflow:auto;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
 #sizer{position:relative}
 #canvas{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -76,16 +80,22 @@ button{cursor:pointer}
 </section>
 
 <style>
-#panel{background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column;height:100%}
+#panel{background:var(--paper);display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;position:relative}
+.ph{flex:none}
 .ph{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
 .crumbs{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph h2{margin:2px 0 8px;font-size:20px;line-height:1.25}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .row select{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:4px 8px;min-height:34px;font-size:13px}
 #back{display:none}
-.pts{margin:8px 0 0;padding:8px 12px 8px 26px;background:var(--bg);border-radius:8px;font-size:13.5px}
+.pts{margin:8px 0 0;padding:8px 12px 8px 26px;background:var(--bg);border-radius:8px;font-size:13.5px;max-height:28vh;overflow:auto}
 .pts:empty{display:none}
-#thread{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.tw{position:relative;flex:1;min-height:0;display:flex}
+#thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+#toBottom{position:absolute;right:16px;bottom:10px;border:1px solid var(--line);background:var(--paper);border-radius:16px;padding:5px 12px;font-size:13px;box-shadow:0 2px 8px rgb(0 0 0/.12)}
+.grip{flex:none;height:12px;cursor:row-resize;display:grid;place-items:center;touch-action:none;border-top:1px solid var(--line)}
+.grip::before{content:"";width:36px;height:4px;border-radius:2px;background:var(--line)}
+.grip:hover::before,.grip.drag::before{background:var(--acc)}
 .msg{max-width:92%;padding:10px 13px;border-radius:12px;line-height:1.65;overflow-wrap:anywhere}
 .msg.tutor{background:var(--bg);border-top-left-radius:4px;align-self:flex-start}
 .msg.me{background:var(--accbg);border-top-right-radius:4px;align-self:flex-end;white-space:pre-wrap}
@@ -94,14 +104,14 @@ button{cursor:pointer}
 .msg p{margin:0 0 6px}.msg p:last-child{margin:0}.msg ul{margin:4px 0;padding-left:20px}
 .msg code{background:var(--line);padding:1px 4px;border-radius:4px;font-size:.92em}
 .note{font-size:12.5px;color:var(--soft);text-align:center}
-.acts{display:flex;gap:6px;padding:8px 18px 0;overflow-x:auto}
+.acts{flex:none;display:flex;gap:6px;padding:8px 18px 0;overflow-x:auto}
 .acts button{flex:none;border:1px solid var(--line);background:transparent;border-radius:16px;padding:5px 12px;font-size:13px;min-height:32px}
 .acts button:hover{border-color:var(--acc);color:var(--acc)}
-.comp{display:flex;gap:8px;padding:10px 18px 14px;align-items:flex-end}
-.comp textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.45;max-height:140px;min-height:44px}
+.comp{flex:none;display:flex;gap:8px;padding:10px 18px 14px;align-items:flex-end}
+.comp textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.45;min-height:44px;overflow-y:auto}
 .comp button{height:44px;border:0;border-radius:10px;background:var(--acc);color:#fff;padding:0 16px;font-weight:600}
 .comp button:disabled{opacity:.45;cursor:default}
-.ov{padding:22px 20px;overflow:auto}
+.ov{padding:22px 20px;overflow-y:auto;flex:1;min-height:0}
 .ov h2{margin:0 0 4px;font-size:22px}.ov .sub{color:var(--soft);font-size:13.5px;margin-bottom:14px}
 .ov p{margin:0 0 14px}
 .lv{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px 12px;font-size:13.5px;margin:6px 0 18px}
@@ -110,8 +120,9 @@ button{cursor:pointer}
 #selBtn{position:fixed;z-index:9;display:none;border:0;background:var(--ink);color:var(--paper);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.2)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
 #toast.show{opacity:1}
-@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#panel{position:fixed;inset:56px 0 0 0;z-index:5;display:none}body.open #panel{display:flex}#back{display:inline-block}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#split{display:none}#panel{position:fixed;inset:56px 0 0 0;z-index:5;display:none}body.open #panel{display:flex}#back{display:inline-block}}
 </style>
+<div id="split" role="separator" aria-orientation="vertical" aria-label="拖动调整聊天栏宽度" tabindex="0" title="拖动调整宽度，双击恢复"></div>
 <aside id="panel" aria-label="节点详情"></aside>
 </main>
 <button id="selBtn"></button>
@@ -150,6 +161,21 @@ function md(s){
 const inl=s=>s.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
 const math=el=>{try{window.renderMathInElement&&renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}};
 const clean=t=>t.replace(/\[\[[A-Z]+\]\][^\n]*/g,'').replace(/\[\[[^\]\n]*$/,'').trim();
+
+const store=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
+const recall=k=>{try{return Number(localStorage.getItem(k))||0}catch(e){return 0}};
+let manualH=recall('lm-inputH');
+function dragY(el,getH,setH){if(!el)return;el.addEventListener('pointerdown',e=>{e.preventDefault();const y0=e.clientY,h0=getH();el.setPointerCapture(e.pointerId);el.classList.add('drag');
+  const mv=ev=>setH(h0+(y0-ev.clientY)),up=()=>{el.classList.remove('drag');el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
+  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
+const setPW=w=>{w=Math.round(Math.max(320,Math.min(innerWidth-300,innerWidth*.75,w)));document.documentElement.style.setProperty('--pw',w+'px');return w};
+{const sp=$('#split'),saved=recall('lm-panelW');if(saved)setPW(saved);
+  sp.addEventListener('pointerdown',e=>{e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add('drag');document.body.classList.add('resizing');
+    const mv=ev=>store('lm-panelW',setPW(innerWidth-ev.clientX)),up=()=>{sp.classList.remove('drag');document.body.classList.remove('resizing');sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up)};
+    sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up)});
+  sp.addEventListener('dblclick',()=>{document.documentElement.style.removeProperty('--pw');store('lm-panelW',0)});
+  sp.addEventListener('keydown',e=>{const cw=$('#panel').offsetWidth;if(e.key==='ArrowLeft'){e.preventDefault();store('lm-panelW',setPW(cw+32))}if(e.key==='ArrowRight'){e.preventDefault();store('lm-panelW',setPW(cw-32))}});
+  addEventListener('resize',()=>{const v=recall('lm-panelW');if(v)setPW(v)})}
 
 /* ---------- map ---------- */
 function layout(){
@@ -226,30 +252,37 @@ function renderHead(){
   $('#stSel').onchange=e=>{n.status=e.target.value;saveTree();renderMap();renderHead()};
 }
 function msgs(id){const t=threads[id]||(threads[id]={messages:[]});return t.messages}
-function renderThread(){
-  const box=$('#thread'),m=msgs(cur.id);
+const nearBottom=b=>b.scrollHeight-b.scrollTop-b.clientHeight<80;
+function renderThread(force){
+  const box=$('#thread'),m=msgs(cur.id);if(!box)return;const stick=force||nearBottom(box),keep=box.scrollTop;
   const shown=m.length?m:(cur.hook?[{role:'tutor',text:cur.hook}]:[]);
   box.innerHTML=shown.map((x,i)=>`<div class="msg ${x.role==='me'?'me':'tutor'}${x.pending?' pending':''}" data-i="${i}">${x.role==='me'?esc(x.text):md(x.text)}</div>`).join('')
     +(sample?'':`<div class="note">${sample===null&&loaded?'这个页面里不能直接问 Claude——回到对话里回答，Claude 会同步进度。':''}</div>`);
-  box.querySelectorAll('.msg.tutor').forEach(math);box.scrollTop=box.scrollHeight;
+  box.querySelectorAll('.msg.tutor').forEach(math);box.scrollTop=stick?box.scrollHeight:keep;syncBottomBtn();
 }
 function openNode(id){
   const n=byId(id);if(!n)return;cur=n;document.body.classList.add('open');
-  panel.innerHTML=`<div class="ph"></div><div id="thread" aria-live="polite"></div>
+  panel.innerHTML=`<div class="ph"></div><div class="tw"><div id="thread" aria-live="polite"></div><button id="toBottom" hidden>↓ 回到最新</button></div>
     <div class="acts" ${sample?'':'hidden'}><button data-m="hint">给我提示</button><button data-m="explain">直接讲</button><button data-m="check">我懂了，考我</button><button data-m="expand">拆成子卡片</button></div>
+    <div class="grip" title="上下拖动调整输入框高度" ${sample?'':'hidden'}></div>
     <form class="comp" ${sample?'':'hidden'}><textarea id="inp" rows="1" placeholder="写下你的想法…（Enter 发送，Shift+Enter 换行）"></textarea><button id="send">发送</button></form>`;
-  renderHead();renderThread();renderMap();
+  renderHead();renderThread(true);renderMap();
+  $('#thread').addEventListener('scroll',syncBottomBtn,{passive:true});
+  $('#toBottom').onclick=()=>$('#thread').scrollTo({top:1e9,behavior:'smooth'});
   const card=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);card&&card.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
   if(db&&!threads[id]?.loaded)db.doc('threads/'+id).get().then(s=>{if(s.exists){threads[id]={...s.data(),messages:[...(s.data().messages||[])],loaded:true};if(cur&&cur.id===id&&!busy)renderThread();renderMap()}else (threads[id]||(threads[id]={messages:[]})).loaded=true}).catch(()=>{});
   const inp=$('#inp');
   if(inp){
-    inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(140,inp.scrollHeight)+'px'});
+    inp.addEventListener('input',()=>{if(manualH)return;inp.style.height='auto';inp.style.height=Math.min(innerHeight*.3,inp.scrollHeight)+'px'});
+    if(manualH)inp.style.height=manualH+'px';
+    dragY($('.grip'),()=>inp.offsetHeight,h=>{manualH=Math.round(Math.max(44,Math.min(panel.clientHeight*.6,h)));inp.style.height=manualH+'px';store('lm-inputH',manualH)});
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();send()}});
     $('.comp').onsubmit=e=>{e.preventDefault();send()};
     $('.acts').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.m==='expand'?expand():ask(b.dataset.m)};
   }
 }
-function send(){const inp=$('#inp');const t=inp.value.trim();if(!t||busy)return;inp.value='';inp.style.height='auto';ask('msg',t)}
+function send(){const inp=$('#inp');const t=inp.value.trim();if(!t||busy)return;inp.value='';if(!manualH)inp.style.height='auto';ask('msg',t)}
+function syncBottomBtn(){const b=$('#thread'),btn=$('#toBottom');if(b&&btn)btn.hidden=nearBottom(b)}
 
 /* ---------- tutor ---------- */
 const RULES=`你是一位苏格拉底式导师，正在一个“学习地图”页面里一对一辅导学生。规则：
@@ -289,11 +322,11 @@ async function ask(mode,text){
   if(text)m.push({role:'me',text,t:Date.now()});
   else m.push({role:'me',text:{hint:'（给我一点提示）',explain:'（直接讲给我听）',check:'（我懂了，考我一题）'}[mode]||'',t:Date.now()});
   if(n.status==='todo'||n.status==='gap'){n.status='learning';saveTree();renderMap();renderHead()}
-  const b={role:'tutor',text:'',pending:true};m.push(b);renderThread();
+  const b={role:'tutor',text:'',pending:true};m.push(b);renderThread(true);
   const el=()=>$('#thread')?.lastElementChild?.classList.contains('msg')?$('#thread').lastElementChild:null;
   ctl=new AbortController();
   try{
-    const r=await sample(prompt(mode,n),{cache:false,signal:ctl.signal,onText:({text})=>{b.text=clean(text);if(cur&&cur.id===n.id){const e=el();if(e){e.innerHTML=md(b.text);$('#thread').scrollTop=1e9}}}});
+    const r=await sample(prompt(mode,n),{cache:false,signal:ctl.signal,onText:({text})=>{b.text=clean(text);if(cur&&cur.id===n.id){const e=el(),box=$('#thread');if(e){const st=nearBottom(box);e.innerHTML=md(b.text);if(st)box.scrollTop=box.scrollHeight;syncBottomBtn()}}}});
     b.text=clean(r.text);const live=byId(n.id)||n;
     const pts=r.text.match(/\[\[POINTS\]\]([^\n]*)/);
     if(pts)live.points=pts[1].split('|').map(s=>s.trim()).filter(Boolean).slice(0,5);
